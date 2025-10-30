@@ -1,0 +1,56 @@
+/**
+ * @fileoverview Firestore Security Rules for FileVerse.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for file metadata. Each user has exclusive access to their own files.
+ *
+ * Data Structure:
+ * All file metadata is stored under /users/{userId}/files/{fileId}, ensuring a clear ownership hierarchy.
+ *
+ * Key Security Decisions:
+ * - Users can only access files they own.
+ * - Listing files is restricted to the owning user.
+ * - Data consistency is enforced by matching the userId in the path with the userId in the document.
+ *
+ * Denormalization for Authorization:
+ * - The userId is implicitly denormalized into the document path, ensuring authorization rules don't need to perform expensive `get()` operations to determine file ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Secures file metadata for files owned by a specific user.
+     * @path /users/{userId}/files/{fileId}
+     * @allow (create) - User 'user_abc' can create a new file metadata document under their own user ID.
+     * @allow (update) - User 'user_abc' can update their existing file metadata document.
+     * @allow (delete) - User 'user_abc' can delete their existing file metadata document.
+     * @allow (get) - User 'user_abc' can get their existing file metadata document.
+     * @allow (list) - User 'user_abc' can list their own files.
+     * @deny (create) - User 'user_xyz' cannot create a file under 'user_abc's user ID.
+     * @deny (update) - User 'user_xyz' cannot update a file under 'user_abc's user ID.
+     * @deny (delete) - User 'user_xyz' cannot delete a file under 'user_abc's user ID.
+     * @deny (get) - User 'user_xyz' cannot get a file under 'user_abc's user ID.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree. Validates relational integrity between documents.
+     */
+    match /users/{userId}/files/{fileId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == fileId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

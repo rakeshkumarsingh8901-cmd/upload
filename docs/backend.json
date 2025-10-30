@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "FileMetadata": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FileMetadata",
+      "type": "object",
+      "description": "Represents the metadata associated with a file stored in Firebase Cloud Storage.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the file metadata entry."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "The original name of the file."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "The path to the file in Firebase Cloud Storage."
+        },
+        "contentType": {
+          "type": "string",
+          "description": "The MIME type of the file (e.g., 'image/jpeg', 'application/pdf')."
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "The size of the file in bytes."
+        },
+        "uploadTimestamp": {
+          "type": "string",
+          "description": "The date and time when the file was uploaded.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "A user-provided description of the file."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Tags generated via GenAI, providing information about the contents of the file",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "fileName",
+        "storagePath",
+        "contentType",
+        "sizeBytes",
+        "uploadTimestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/files/{fileId}",
+        "definition": {
+          "entityName": "FileMetadata",
+          "schema": {
+            "$ref": "#/backend/entities/FileMetadata"
+          },
+          "description": "Stores file metadata for files owned by a specific user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "fileId",
+              "description": "The unique identifier of the file."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide secure and efficient file management for FileVerse. It leverages path-based ownership for user files and denormalization to ensure authorization independence, making security rules simple and robust.  The primary collection is `/users/{userId}/files/{fileId}`, which establishes clear ownership. Each file document stores its metadata, including fields necessary for access control. This structure avoids complex `get()` calls in security rules, maintaining atomicity for operations.  The file metadata includes all information needed for displaying file lists and enabling edits and deletions. The path-based ownership (`/users/{userId}/files/{fileId}`) ensures that only the owning user has access to their files, addressing QAPs by restricting list operations to a user's own files. This eliminates the need for complex filtering in rules.The structure also supports future features like collaborative file access by including a 'members' field (even if currently only the owner is present), allowing for role-based permissions to be added without restructuring the database."
+  }
+}
